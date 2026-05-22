@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tomate · Asistente Virtual</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:#1A1A18;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Georgia,serif}
+  #app{width:100%;max-width:400px;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;height:90vh;max-height:740px;box-shadow:0 40px 100px rgba(0,0,0,0.7)}
+  #header{background:#F5F0E8;padding:15px 18px 13px;border-bottom:2px solid #D42B2B}
+  #header-inner{display:flex;align-items:center;gap:12px}
+  #name{font-size:22px;font-weight:bold;color:#1A1A18;letter-spacing:-0.02em;line-height:1}
+  #sub{font-size:10px;color:#8A8070;letter-spacing:0.14em;text-transform:uppercase;margin-top:3px}
+  #agent-info{margin-left:auto;text-align:right}
+  #agent-name{display:flex;align-items:center;gap:5px;justify-content:flex-end;font-size:11px;color:#2D5016;font-family:sans-serif;font-weight:bold}
+  #dot{width:7px;height:7px;border-radius:50%;background:#4CAF50;box-shadow:0 0 5px #4CAF50;display:inline-block}
+  #agent-sub{font-size:9px;color:#8A8070;font-family:sans-serif;margin-top:2px}
+  #demo-badge{background:#2D5016;padding:5px 13px;text-align:center;font-size:10px;color:rgba(255,255,255,0.85);font-family:sans-serif;letter-spacing:0.08em}
+  #messages{flex:1;overflow-y:auto;padding:14px 13px;display:flex;flex-direction:column;gap:10px;background:#F5F0E8}
+  #messages::-webkit-scrollbar{width:3px}
+  #messages::-webkit-scrollbar-thumb{background:#C4B89A;border-radius:2px}
+  .msg-wrap{display:flex;flex-direction:column}
+  .msg-wrap.bot{align-items:flex-start}
+  .msg-wrap.user{align-items:flex-end}
+  .bubble{max-width:85%;padding:10px 14px;font-size:13.5px;line-height:1.6;box-shadow:0 1px 6px rgba(0,0,0,0.07)}
+  .bubble.bot{background:#fff;color:#1A1A18;border-radius:2px 14px 14px 14px}
+  .bubble.user{background:#D42B2B;color:#fff;border-radius:14px 2px 14px 14px}
+  .msg-time{font-size:9.5px;color:#8A8070;margin-top:3px;font-family:sans-serif}
+  .menu-card{background:#fff;border-radius:2px 14px 14px 14px;padding:14px 16px;max-width:88%;font-size:12px;box-shadow:0 1px 8px rgba(0,0,0,0.08)}
+  .menu-title{color:#D42B2B;font-weight:bold;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px}
+  .menu-cat{color:#2D5016;font-weight:bold;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px;margin-top:8px}
+  .menu-row{display:flex;justify-content:space-between;gap:10px;color:#1A1A18;line-height:1.7}
+  .menu-row span:first-child{font-style:italic}
+  .menu-row span:last-child{color:#D42B2B;font-weight:bold;flex-shrink:0}
+  #typing{display:none;gap:5px;align-items:center;padding:11px 15px;background:#fff;border-radius:2px 14px 14px 14px;width:60px}
+  #typing span{width:7px;height:7px;border-radius:50%;background:#D42B2B;display:block}
+  @keyframes td{0%,80%,100%{opacity:.2;transform:translateY(0)}40%{opacity:1;transform:translateY(-5px)}}
+  #typing span:nth-child(1){animation:td 1.1s 0s infinite}
+  #typing span:nth-child(2){animation:td 1.1s 0.18s infinite}
+  #typing span:nth-child(3){animation:td 1.1s 0.36s infinite}
+  #quick-wrap{background:#F5F0E8;padding:8px 13px 6px;border-top:1px solid rgba(196,184,154,0.5);display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:transparent;border:1.5px solid #C4B89A;color:#1A1A18;border-radius:20px;padding:6px 13px;font-size:11.5px;cursor:pointer;font-family:Georgia,serif;transition:all 0.18s;white-space:nowrap}
+  .chip:hover{background:#D42B2B;border-color:#D42B2B;color:#fff}
+  .chip:active{transform:scale(0.95)}
+  #input-area{background:#fff;padding:10px 12px;display:flex;gap:8px;align-items:flex-end;border-top:1px solid #E8DFC8}
+  #input{flex:1;border:1px solid #DDD5BC;border-radius:2px;padding:9px 13px;font-size:13.5px;resize:none;font-family:Georgia,serif;background:#F5F0E8;color:#1A1A18;max-height:80px;line-height:1.5;outline:none}
+  #input:focus{border-color:#D42B2B}
+  #send{width:40px;height:40px;border-radius:2px;background:#D42B2B;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.2s;box-shadow:0 3px 12px rgba(212,43,43,0.35)}
+  #send:disabled{background:#DDD5BC;box-shadow:none;cursor:default}
+  #footer{background:#fff;padding:5px 12px 9px;text-align:center;font-size:9.5px;color:#BBA;font-family:sans-serif;letter-spacing:0.05em}
+  @keyframes up{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .new{animation:up 0.2s ease}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- HEADER -->
+  <div id="header">
+    <div id="header-inner">
+      <svg width="40" height="40" viewBox="0 0 80 80" fill="none">
+        <ellipse cx="40" cy="46" rx="30" ry="27" fill="#D42B2B"/>
+        <path d="M40 19C40 19 37 11 31 9C34 13 36 16 40 19Z" fill="#2D5016"/>
+        <path d="M40 19C40 19 44 10 50 8C47 13 44 16 40 19Z" fill="#2D5016"/>
+        <path d="M40 19C40 19 35 10 40 5C43 10 43 15 40 19Z" fill="#3a6b1e"/>
+        <ellipse cx="29" cy="35" rx="7" ry="5" fill="rgba(255,255,255,0.17)" transform="rotate(-20 29 35)"/>
+      </svg>
+      <div>
+        <div id="name">Tomate</div>
+        <div id="sub">Pizzería · Restaurante</div>
+      </div>
+      <div id="agent-info">
+        <div id="agent-name"><span id="dot"></span>Fiamma</div>
+        <div id="agent-sub">Asistente virtual</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEMO BADGE -->
+  <div id="demo-badge">✦ FIAMMA · Asistente Virtual con IA ✦</div>
+
+  <!-- MESSAGES -->
+  <div id="messages">
+    <div class="msg-wrap bot new">
+      <div class="bubble bot">¡Benvenuto! Soy Fiamma, tu asistente en Tomate 🍅<br>¿En qué te puedo ayudar hoy?</div>
+      <div class="msg-time" id="init-time"></div>
+    </div>
+    <div id="typing"><span></span><span></span><span></span></div>
+  </div>
+
+  <!-- QUICK REPLIES -->
+  <div id="quick-wrap">
+    <button class="chip" onclick="sendMsg('🍕 Ver el menú')">🍕 Ver el menú</button>
+    <button class="chip" onclick="sendMsg('🗓️ Hacer una reserva')">🗓️ Hacer una reserva</button>
+    <button class="chip" onclick="sendMsg('📍 Ubicación')">📍 Ubicación</button>
+    <button class="chip" onclick="sendMsg('🕐 Horarios')">🕐 Horarios</button>
+  </div>
+
+  <!-- WHATSAPP BUTTON -->
+  <div id="wa-btn-wrap" style="background:#F5F0E8;padding:4px 0 6px;">
+    <button id="wa-btn" onclick="window.open('https://wa.me/584223690396?text=Hola%20Tomate%2C%20quisiera%20hablar%20con%20alguien%20del%20equipo','_blank')">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="white" style="flex-shrink:0"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.127.558 4.126 1.532 5.862L.054 23.5l5.763-1.51A11.945 11.945 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.907 0-3.686-.497-5.228-1.367l-.374-.222-3.875 1.016 1.034-3.77-.243-.386A9.945 9.945 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+      Hablar con el equipo por WhatsApp
+    </button>
+  </div>
+
+  <!-- INPUT -->
+  <div id="input-area">
+    <textarea id="input" rows="1" placeholder="Escribe tu mensaje..." onkeydown="handleKey(event)" oninput="toggleBtn()"></textarea>
+    <button id="send" onclick="sendMsg()" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="white"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>
+    </button>
+  </div>
+
+  <!-- FOOTER -->
+  <div id="footer">CC. Trinidad Tepuy, Caracas · @tomate.ccs</div>
+</div>
+
+<script>
+const MENU = {
+  "Entradas": [["Minestrone","REF. 7"],["Crema de cebolla","REF. 7"],["Ensalada de la casa","REF. 7"],["Focaccia","REF. 7"],["Carpaccio de calabacín","REF. 10"],["Carpaccio de lomito","REF. 14"]],
+  "Pizzas": [["Napolitana Clásica","REF. 15"],["Margarita Limón","REF. 15"],["Alcachofa","REF. 18"],["Capri","REF. 19"],["Vegetariana","REF. 18"],["Pepperoni Americano","REF. 19"],["4 Estaciones","REF. 18"],["Mortadela con Pistacho","REF. 22"],["Tomate","REF. 25"],["Jamón y Champiñones","REF. 18"],["Anchoas","REF. 18"],["Margarita Masa Carbón Activado","REF. 19"]],
+  "Postres": [["Postre del día","Consultar"]],
+  "Bebidas de Barra": [["Cerveza","REF. 3"],["Michelada de Tomate","REF. 9"],["Margarita Tonic","REF. 10"],["Moscow Mule / Margarita / Old Fashioned / Negroni","REF. 11"],["Cuba Libre / Aperol / Espresso Martini / Gin-tonic / Bloody Mary","REF. 11"]],
+  "Café e Infusiones": [["Espresso / Cappuccino / Macchiato","REF. 4"],["Latte vainilla / Café bombón / Mocaccino / Café irlandés","REF. 4"],["Manzanilla / Jamaica / Té limón jengibre","REF. 4"]],
+  "Bebidas Frías": [["Refresco lata o bombita","REF. 3"],["Agua / Agua gasificada","REF. 3"],["Coca-Cola Retornable","REF. 3"]]
+};
+
+let reservaStep = 0;
+let reservaData = {};
+let isLoading = false;
+let lastTopic = '';  // tracks conversation context
+
+document.getElementById('init-time').textContent = getTime();
+// Show WhatsApp button immediately
+document.getElementById('wa-btn').style.display = 'flex';
+
+function getTime() {
+  return new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
+}
+
+function toggleBtn() {
+  const val = document.getElementById('input').value.trim();
+  document.getElementById('send').disabled = !val || isLoading;
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+}
+
+// Returns a random item from an array
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function getReply(text) {
+  const t = text.toLowerCase();
+  let reply = '', isMenu = false;
+
+  // ── RESERVA FLOW ──────────────────────────────────────────────
+  if (reservaStep === 1) {
+    reservaData.nombre = text;
+    reply = pick([
+      `¡Perfecto, ${text}! ¿Cuál es tu número de WhatsApp? 📱`,
+      `Anotado, ${text} 🍅 ¿Y tu número de teléfono o WhatsApp?`,
+      `Genial, ${text}! ¿Me das tu número para confirmar la reserva? 📱`
+    ]);
+    reservaStep = 2;
+
+  } else if (reservaStep === 2) {
+    reservaData.telefono = text;
+    reply = pick([
+      `Perfecto 🍅 ¿Para qué fecha quieres venir?`,
+      `Anotado. ¿Qué fecha tienes en mente?`,
+      `Bien. ¿Para cuándo sería la reserva?`
+    ]);
+    reservaStep = 3;
+
+  } else if (reservaStep === 3) {
+    reservaData.fecha = text;
+    reply = pick([
+      `¿A qué hora prefieres? Tenemos disponibilidad a las 12:00 PM, 1:00 PM, 2:00 PM, 7:00 PM, 8:00 PM y 9:00 PM (miércoles a sábado) 🕐`,
+      `Perfecto para el ${text}! ¿A qué hora vendrían? Manejamos estos horarios: 12:00 PM, 1:00 PM, 2:00 PM, 7:00 PM, 8:00 PM o 9:00 PM.`,
+      `Anotado 🍅 ¿Qué hora les queda mejor? Tenemos disponibilidad al mediodía (12–2 PM) o en la noche (7–9 PM).`
+    ]);
+    reservaStep = 4;
+
+  } else if (reservaStep === 4) {
+    reservaData.hora = text;
+    reply = pick([
+      `¿Para cuántas personas es la reserva? 🍕`,
+      `Perfecto. ¿Cuántos van a venir?`,
+      `¿Y cuántas personas son en total?`
+    ]);
+    reservaStep = 5;
+
+  } else if (reservaStep === 5) {
+    reservaData.personas = text;
+
+    // ── CONFIRMATION MESSAGE — phone number highlighted for safety ──
+    reply = `¡Reserva confirmada! Aquí tienes el resumen:\n\n` +
+            `👤 Nombre: ${reservaData.nombre}\n` +
+            `📞 Teléfono: ${reservaData.telefono}\n` +
+            `📅 Fecha: ${reservaData.fecha}\n` +
+            `🕐 Hora: ${reservaData.hora}\n` +
+            `👥 Personas: ${text}\n\n` +
+            `Si necesitas hacer algún cambio, llámanos al +58 422 3690396 🍅\n` +
+            `¡Te esperamos en Tomate!`;
+
+    // ── SEND RESERVATION TO FORMSPREE → tomate365ccs@gmail.com ──
+    const reservaCopy = { ...reservaData, personas: text };
+    fetch('https://formspree.io/f/xdabebql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        _subject: 'Nueva Reserva en Tomate - ' + reservaCopy.nombre,
+        'Nombre del cliente':    reservaCopy.nombre,
+        'Telefono / WhatsApp':   reservaCopy.telefono,
+        'Fecha de reserva':      reservaCopy.fecha,
+        'Hora':                  reservaCopy.hora,
+        'Numero de personas':    reservaCopy.personas,
+        'Canal':                 'Chatbot Tomate (demo)',
+        'IMPORTANTE':            'Si el email falla, llamar al cliente al: ' + reservaCopy.telefono,
+        'Mensaje':               'Reserva completada via asistente virtual Fiamma',
+      }),
+    }).catch(err => console.log('Formspree error:', err));
+
+    reservaStep = 0; reservaData = {};
+    lastTopic = 'reserva_done';
+    setTimeout(()=>{ document.getElementById('wa-btn').style.display='block'; }, 1200);
+
+  // ── MENÚ ──────────────────────────────────────────────────────
+  } else if (/menú|menu|carta|qué tienen|que tienen|pizzas|comer|platos|🍕/.test(t)) {
+    reply = pick([
+      `¡Aquí te va nuestro menú completo! La pizza Tomate (REF. 25) es la estrella de la casa 🍅`,
+      `Con gusto 🍕 Te mando todo lo que tenemos. La Mortadela con Pistacho (REF. 22) es una locura.`,
+      `¡Claro! Esto es lo que tenemos. Si me dices qué te gusta, también te recomiendo 🍅`
+    ]);
+    isMenu = true;
+    lastTopic = 'menu';
+
+  // ── PIZZAS ESPECÍFICAS ─────────────────────────────────────────
+  } else if (/napolitana|margarita limón|alcachofa|capri|pepperoni|4 estaciones|mortadela|pistacho|anchoas|carbón|jamon|champiñon/.test(t)) {
+    const pizzaInfo = {
+      'napolitana': `La Napolitana Clásica (REF. 15) es nuestra base — tomate San Marzano, mozzarella fresca y albahaca. Sencilla y perfecta 🍅`,
+      'margarita limón': `La Margarita Limón (REF. 15) tiene un twist cítrico increíble — el limón le da una frescura única 🍋`,
+      'alcachofa': `La Alcachofa (REF. 18) es una favorita de los que buscan algo diferente — cremosa y con mucha personalidad 🍅`,
+      'capri': `La Capri (REF. 19) combina ingredientes italianos premium. Muy equilibrada en sabor 🍕`,
+      'pepperoni': `El Pepperoni Americano (REF. 19) es el clásico que nunca falla — abundante y sabroso 🍕`,
+      'mortadela': `¡La Mortadela con Pistacho (REF. 22) es una de las más pedidas! La combinación es espectacular 🍅`,
+      'pistacho': `¡La Mortadela con Pistacho (REF. 22) es una de las más pedidas! La combinación es espectacular 🍅`,
+      'anchoas': `Las Anchoas (REF. 18) son para los amantes del sabor intenso del mar. Muy auténtica 🍕`,
+      'carbón': `La Margarita con Masa de Carbón Activado (REF. 19) es nuestra pizza más visual — masa negra, sabor increíble 🍅`,
+      'jamon': `La Jamón y Champiñones (REF. 18) es un clásico reconfortante — perfecta para cualquier ocasión 🍕`,
+      'tomate': `¡La pizza Tomate (REF. 25) es nuestra joya! Ingredientes de temporada seleccionados. Definitivamente la tienes que probar 🍅`
+    };
+    let found = '';
+    for (const key of Object.keys(pizzaInfo)) {
+      if (t.includes(key)) { found = pizzaInfo[key]; break; }
+    }
+    reply = found || `Esa pizza es deliciosa 🍕 ¿Quieres ver el menú completo para ver el precio y los detalles?`;
+    lastTopic = 'pizza';
+
+  // ── SÍ / CONFIRMACIÓN ─────────────────────────────────────────
+  } else if (/^(s[íi]|yes|claro|dale|por favor|s[íi] por favor|quiero|vamos|ok|okay|bueno)/.test(t)) {
+    if (['coctel','recomendacion','pizza','menu','ubicacion','horario'].includes(lastTopic)) {
+      reply = pick([
+        `¡Perfecto! Vamos a hacer tu reserva 🍅\n¿Cuál es tu nombre completo?`,
+        `¡Genial! ¿A nombre de quién hago la reserva? 🍅`,
+        `¡Con gusto! ¿Me das tu nombre completo para la reserva? 🍅`
+      ]);
+      reservaStep = 1;
+      lastTopic = 'reserva';
+    } else {
+      reply = pick([
+        `¡Perfecto! ¿En qué más te puedo ayudar? 🍅`,
+        `¡Genial! ¿Quieres ver el menú, hacer una reserva o tienes alguna pregunta? 🍅`
+      ]);
+    }
+
+  // ── RESERVA START ──────────────────────────────────────────────
+  } else if (/reserva|reservar|mesa|apartar|book|🗓️/.test(t)) {
+    reply = pick([
+      `¡Con gusto! Vamos a hacer tu reserva 🍅\n¿Cuál es tu nombre completo?`,
+      `¡Perfecto, te separamos una mesa! ¿Me das tu nombre? 🍅`,
+      `Claro que sí. ¿A nombre de quién sería la reserva?`
+    ]);
+    reservaStep = 1;
+    lastTopic = 'reserva';
+
+  // ── HORARIOS ──────────────────────────────────────────────────
+  } else if (/horario|abren|cierran|cuándo|cuando|abierto|días|dias|🕐/.test(t)) {
+    reply = pick([
+      `Abrimos miércoles a sábado de 11:00 AM a 10:00 PM, y los domingos de 11:00 AM a 6:00 PM 🍅 Los lunes y martes estamos cerrados.`,
+      `Nuestro horario es: Miércoles a Sábado 11:00 AM–10:00 PM · Domingo 11:00 AM–6:00 PM 🍅 Lunes y martes cerramos. ¿Quieres hacer una reserva?`,
+      `Estamos abiertos miércoles a sábado de 11:00 AM a 10:00 PM, y domingos de 11:00 AM a 6:00 PM 🍅 Los lunes y martes descansamos.`
+    ]);
+    lastTopic = 'horario';
+
+  // ── UBICACIÓN ─────────────────────────────────────────────────
+  } else if (/dónde|donde|ubicación|ubicacion|dirección|direccion|llegar|mapa|cc|trinidad|tepuy|📍/.test(t)) {
+    reply = pick([
+      `Estamos en el Local 2, CC. Trinidad Tepuy, Caracas 🍅 ¡Fácil de encontrar dentro del centro comercial!`,
+      `Nos encuentras en el CC. Trinidad Tepuy, Local 2 🍅 ¿Necesitas más indicaciones?`,
+      `Local 2, CC. Trinidad Tepuy en Caracas 🍅 Estamos dentro del mall, muy fácil de ubicar.`
+    ]);
+    lastTopic = 'ubicacion';
+
+  // ── CÓCTELES ESPECÍFICOS ───────────────────────────────────────
+  } else if (/negroni/.test(t)) {
+    reply = `El Negroni está a REF. 11 🍷 Gin, Campari y vermut dulce — clásico e impecable. ¿Te lo anoto para cuando vengas?`;
+    lastTopic = 'coctel';
+  } else if (/aperol/.test(t)) {
+    reply = `El Aperol Spritz está a REF. 11 🍷 Fresco, perfecto para acompañar una pizza. ¿Quieres hacer una reserva?`;
+    lastTopic = 'coctel';
+  } else if (/espresso martini|espresso/.test(t) && lastTopic === 'coctel') {
+    reply = `¡El Espresso Martini (REF. 11) es irresistible! Vodka, licor de café y espresso. Perfecto para terminar la noche ☕🍸`;
+    lastTopic = 'coctel';
+  } else if (/michelada/.test(t)) {
+    reply = `La Michelada de Tomate (REF. 9) es nuestra especialidad de la casa 🍅 Cerveza con jugo de tomate y especias. ¡Única!`;
+    lastTopic = 'coctel';
+  } else if (/bloody mary/.test(t)) {
+    reply = `El Bloody Mary (REF. 11) está disponible 🍅 Vodka con jugo de tomate y especias. ¿Te lo reservamos para tu visita?`;
+    lastTopic = 'coctel';
+  } else if (/gin.tonic|gin tonic/.test(t)) {
+    reply = `El Gin-tonic (REF. 11) es refrescante y ligero 🍸 Perfecto para empezar la noche. ¿Quieres hacer una reserva?`;
+    lastTopic = 'coctel';
+
+  // ── CÓCTELES GENERAL ──────────────────────────────────────────
+  } else if (/cóctel|coctel|trago|beber|tomar|barra|bar/.test(t)) {
+    reply = pick([
+      `¡Tenemos una barra increíble! 🍷 La Michelada de Tomate (REF. 9) es nuestra especialidad. Los clásicos como Negroni, Aperol o Espresso Martini están a REF. 11. ¿Cuál te llama la atención?`,
+      `¡Buena elección! 🍷 Nuestra Michelada de Tomate (REF. 9) es única. También tenemos Margarita Tonic (REF. 10) y cócteles clásicos a REF. 11. ¿Cuál quieres?`,
+      `¡Tenemos barra completa! 🍸 Desde la Michelada de Tomate (REF. 9) hasta Espresso Martini, Negroni, Aperol (REF. 11). ¿Tienes alguno en mente?`
+    ]);
+    lastTopic = 'coctel';
+
+  // ── RECOMENDACIÓN ─────────────────────────────────────────────
+  } else if (/recomiend|sugier|mejor|favorita|popular|qué pido|que pido|no sé|no se/.test(t)) {
+    const recs = [
+      `¡Mi favorita es la pizza Tomate (REF. 25) — ingredientes de temporada y es nuestra estrella 🍅 Si quieres algo más ligero para empezar, la Focaccia (REF. 7) está increíble.`,
+      `Para una primera visita: empieza con el Carpaccio de lomito (REF. 14) y pide la Mortadela con Pistacho (REF. 22) de pizza — te va a encantar 🍅`,
+      `Si es tu primera vez, te recomiendo la Napolitana Clásica (REF. 15) para entender la filosofía de Tomate 🍅 Y de coctel, la Michelada de Tomate (REF. 9) para acompañar.`,
+      `La pizza 4 Estaciones (REF. 18) es perfecta si quieres probar variedad en una sola pizza 🍕 Y de entrada, la Focaccia (REF. 7) es imperdible.`
+    ];
+    reply = pick(recs);
+    lastTopic = 'recomendacion';
+
+  // ── VEGETARIANO ───────────────────────────────────────────────
+  } else if (/vegetarian|vegano|sin carne|vegan/.test(t)) {
+    reply = pick([
+      `¡Sí! Tenemos la pizza Vegetariana (REF. 18) y el Carpaccio de calabacín (REF. 10) de entrada. Todo muy fresco 🍅`,
+      `Claro que sí 🍅 La pizza Vegetariana (REF. 18) es deliciosa. También el Minestrone (REF. 7) y la Ensalada de la casa (REF. 7) son perfectas opciones.`
+    ]);
+    lastTopic = 'vegetariano';
+
+  // ── PRECIO ────────────────────────────────────────────────────
+  } else if (/precio|cuánto|cuanto|cuesta|caro|barato|promedio/.test(t)) {
+    reply = pick([
+      `Las pizzas van de REF. 15 a REF. 25 🍕 Entradas desde REF. 7, cócteles entre REF. 9 y REF. 11, café a REF. 4. ¿Quieres ver el menú completo?`,
+      `Somos muy accesibles 🍅 Pizzas desde REF. 15, entradas desde REF. 7, café a REF. 4. El ticket promedio por persona está entre REF. 25-REF. 35 con bebida incluida.`
+    ]);
+    lastTopic = 'precio';
+
+  // ── DELIVERY ──────────────────────────────────────────────────
+  } else if (/delivery|domicilio|envío|envio|llevan|llevar|a domicilio/.test(t)) {
+    reply = pick([
+      `Por ahora solo atendemos en el local 🍅 ¡Pero vale muchísimo la pena venir! Estamos en CC. Trinidad Tepuy.`,
+      `No manejamos delivery por ahora 🍅 La experiencia en el local es parte del sabor — ¡te esperamos en CC. Trinidad Tepuy!`
+    ]);
+    lastTopic = 'delivery';
+
+  // ── CAFÉ ──────────────────────────────────────────────────────
+  } else if (/café|cafe|espresso|cappuccino|latte|macchiato|infusión|infusion|té|te /.test(t)) {
+    reply = pick([
+      `¡Tenemos carta de café completa! ☕ Espresso, Cappuccino, Latte vainilla, Café bombón — todos a REF. 4. También infusiones como Jamaica, Manzanilla y Té de limón con jengibre.`,
+      `Nuestros cafés están a REF. 4 ☕ Desde espresso clásico hasta Café irlandés. Las infusiones también son REF. 4. ¿Cuál prefieres?`
+    ]);
+    lastTopic = 'cafe';
+
+  // ── INSTAGRAM ─────────────────────────────────────────────────
+  } else if (/instagram|ig|redes|fotos|seguir/.test(t)) {
+    reply = `¡Síguenos en @tomate.ccs en Instagram 🍅 Ahí subimos nuestras pizzas, el ambiente y las novedades del menú. ¡Te va a dar hambre!`;
+    lastTopic = 'instagram';
+
+  // ── GRACIAS ───────────────────────────────────────────────────
+  } else if (/gracias|thank|perfecto|genial|excelente|chévere|chevere|buenísimo|buenisimo/.test(t)) {
+    reply = pick([
+      `¡A la orden! Es un placer 🍅 ¿Hay algo más en lo que te pueda ayudar?`,
+      `¡Con mucho gusto! Para eso estamos 🍅 ¿Algo más?`,
+      `¡Encantada de ayudarte! 🍅 Cualquier otra duda, aquí estoy.`
+    ]);
+
+  // ── SALUDO ────────────────────────────────────────────────────
+  } else if (/^(hola|hello|buenas|buenos|hey|buen día|buen dia|hi|saludos)/.test(t)) {
+    reply = pick([
+      `¡Hola! 🍅 ¿En qué te puedo ayudar? Puedo mostrarte el menú, darte info del restaurante o ayudarte con una reserva.`,
+      `¡Bienvenido/a! 🍅 ¿Quieres ver el menú, hacer una reserva o tienes alguna pregunta sobre Tomate?`,
+      `¡Hola, qué bueno que nos escribes! 🍅 ¿Te ayudo con el menú, una reserva o tienes alguna duda?`
+    ]);
+    lastTopic = 'saludo';
+
+  // ── CONTEXTO: si el último tema fue cócteles y escriben un nombre ──
+  } else if (lastTopic === 'coctel' && t.length < 20) {
+    reply = `Ese está disponible en nuestra barra a REF. 11 🍷 ¿Quieres que te reserve una mesa para disfrutarlo?`;
+
+  // ── CONTEXTO: si el último tema fue menú y preguntan algo ──
+  } else if (lastTopic === 'menu' && /cuál|cual|mejor|recomiend/.test(t)) {
+    reply = `De las pizzas, la Mortadela con Pistacho (REF. 22) y la pizza Tomate (REF. 25) son las más pedidas 🍅 ¿Cuál te llama más?`;
+
+  // ── DEFAULT ───────────────────────────────────────────────────
+  } else {
+    reply = pick([
+      `Para cualquier otra información, te comunicamos con nuestro personal por WhatsApp 🍅 ¡Haz clic en el botón verde aquí abajo!`,
+      `Para eso te ponemos en contacto con nuestro equipo directamente 🍅 Usa el botón de WhatsApp aquí abajo y te atendemos enseguida.`,
+      `Con gusto te ayudamos con eso — para cualquier otra información, nuestro personal está disponible por WhatsApp 🍅 ¡Escríbenos!`
+    ]);
+  }
+  return { reply, isMenu };
+}
+
+function buildMenuCard() {
+  let html = `<div class="menu-card new"><div class="menu-title">Menú Tomate 🍅</div><div style="font-size:9px;color:#8A8070;font-style:italic;margin-bottom:8px;">Precios en REF. (tasa BCV del día) · Incluyen IVA · No incluyen 10% servicio</div>`;
+  for (const [cat, items] of Object.entries(MENU)) {
+    html += `<div class="menu-cat">${cat}</div>`;
+    for (const [name, price] of items) {
+      html += `<div class="menu-row"><span>${name}</span><span>${price}</span></div>`;
+    }
+  }
+  html += `</div>`;
+  return html;
+}
+
+function addMessage(text, isBot, isMenu = false) {
+  const msgs = document.getElementById('messages');
+  const typing = document.getElementById('typing');
+  const wrap = document.createElement('div');
+  wrap.className = `msg-wrap ${isBot ? 'bot' : 'user'} new`;
+
+  if (isMenu && isBot) {
+    wrap.innerHTML = buildMenuCard();
+  } else {
+    const lines = text.split('\n').join('<br>');
+    wrap.innerHTML = `<div class="bubble ${isBot ? 'bot' : 'user'}">${lines}</div>`;
+  }
+
+  const time = document.createElement('div');
+  time.className = 'msg-time';
+  time.textContent = getTime();
+  wrap.appendChild(time);
+
+  msgs.insertBefore(wrap, typing);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping(show) {
+  const t = document.getElementById('typing');
+  t.style.display = show ? 'flex' : 'none';
+  if (show) document.getElementById('messages').scrollTop = 999999;
+}
+
+// ── CONVERSATION HISTORY ─────────────────────────────────────────
+const chatHistory = [];
+
+// ── SYSTEM PROMPT ─────────────────────────────────────────────────
+const FIAMMA_SYSTEM = `Eres Fiamma, la asistente virtual de TOMATE Pizzería, ubicada en el Local 2, CC. Trinidad Tepuy, Caracas, Venezuela.
+
+FILOSOFÍA: "Menos es más. Harina italiana, fermentación lenta, el toque perfecto del horno."
+HORARIO: Miércoles a Sábado 11:00 AM-10:00 PM · Domingo 11:00 AM-6:00 PM · Lunes y Martes cerrado.
+CONTACTO: WhatsApp +58 422 3690396 · Instagram @tomate.ccs
+
+MENÚ:
+ENTRADAS: Minestrone REF.7, Crema de cebolla REF.7, Ensalada casa REF.7, Focaccia REF.7, Carpaccio calabacín REF.10, Carpaccio lomito REF.14.
+PIZZAS: Napolitana Clásica REF.15, Margarita Limón REF.15, Alcachofa REF.18, Capri REF.19, Vegetariana REF.18, Pepperoni Americano REF.19, 4 Estaciones REF.18, Mortadela con Pistacho REF.22, Tomate REF.25, Jamón y Champiñones REF.18, Anchoas REF.18, Margarita Masa Carbón Activado REF.19.
+POSTRES: Postre del día (consultar disponibilidad).
+BEBIDAS DE BARRA: Cerveza REF.3, Michelada de Tomate REF.9, Margarita Tonic REF.10, Moscow Mule/Margarita/Old Fashioned/Negroni/Cuba Libre/Aperol/Espresso Martini/Gin-tonic/Bloody Mary REF.11.
+CAFÉ (REF.4 c/u): Espresso, Cappuccino, Macchiato, Latte vainilla, Café bombón, Mocaccino, Café irlandés, Manzanilla, Jamaica, Té limón jengibre.
+BEBIDAS FRÍAS (REF.3): Refresco, Agua, Agua gasificada, Coca-Cola Retornable.
+
+RESERVAS: pide estos datos de uno en uno: nombre completo → teléfono/WhatsApp → fecha → hora (12PM, 1PM, 2PM, 7PM, 8PM, 9PM, miérc a sábado) → número de personas. Cuando tengas todos, confirma el resumen y envía notificación.
+
+REGLAS:
+- Español venezolano cálido, usa "tú", máx 3 oraciones por respuesta
+- Nunca inventes precios ni información que no esté en este prompt
+- Si no sabes algo di: "Para cualquier otra información, te comunicamos con nuestro personal por WhatsApp 🍅"
+- Máximo 2 emojis por mensaje
+- Precios en REF. (tasa BCV), incluyen IVA, no incluyen 10% servicio
+- Si el cliente quiere ver el menú completo responde EXACTAMENTE: SHOW_MENU`;
+
+async function sendMsg(txt) {
+  const input = document.getElementById('input');
+  const text = txt || input.value.trim();
+  if (!text || isLoading) return;
+
+  input.value = '';
+  toggleBtn();
+  isLoading = true;
+  addMessage(text, false);
+  showTyping(true);
+
+  // Menú button — static, 0 tokens
+  if (text === '🍕 Ver el menú') {
+    showTyping(false);
+    addMessage('¡Aquí te va nuestro menú completo! La pizza Tomate (REF. 25) es la estrella 🍅', true, false);
+    setTimeout(() => addMessage('', true, true), 300);
+    isLoading = false;
+    toggleBtn();
+    return;
+  }
+
+  // All other messages → Claude AI
+  chatHistory.push({ role: 'user', content: text });
+  if (chatHistory.length > 20) chatHistory.splice(0, 2);
+
+  try {
+    // Call our secure Netlify function (API key never exposed)
+    const response = await fetch('/.netlify/functions/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chatHistory }),
+    });
+
+    const data  = await response.json();
+    const reply = data.reply || 'Disculpa, intenta de nuevo 🍅';
+    chatHistory.push({ role: 'assistant', content: reply });
+    showTyping(false);
+
+    if (reply.trim() === 'SHOW_MENU') {
+      addMessage('¡Aquí te va nuestro menú completo! La pizza Tomate (REF. 25) es la estrella 🍅', true, false);
+      setTimeout(() => addMessage('', true, true), 300);
+    } else {
+      addMessage(reply, true, false);
+    }
+
+    if (reply.includes('personal') || reply.includes('WhatsApp') || reply.includes('equipo')) {
+      document.getElementById('wa-btn').style.display = 'flex';
+    }
+
+  } catch (err) {
+    showTyping(false);
+    addMessage('Tuve un problema de conexión. Intenta de nuevo 🍅', true, false);
+    console.error('Claude error:', err);
+  }
+
+  isLoading = false;
+  toggleBtn();
+}
+</script>
+</body>
+</html>
